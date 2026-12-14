@@ -12,6 +12,7 @@ Features:
 - Interactive Plotly visualizations (Radar, Donut, Bar charts)
 """
 
+import json
 import os
 import sys
 import io
@@ -49,16 +50,8 @@ VECTORIZER_PATH = os.path.join(BASE_DIR, "models", "tfidf_vectorizer.pkl")
 SAMPLE_DS_PATH  = os.path.join(BASE_DIR, "sample_resumes", "sample_data_scientist.docx")
 SAMPLE_SE_PATH  = os.path.join(BASE_DIR, "sample_resumes", "sample_software_engineer.docx")
 
-# ── Page Config ──────────────────────────────────────────────────────────────
-st.set_page_config(
-    page_title="AI Resume Screening & Job Recommendation",
-    page_icon="🎯",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
 # ── High-Contrast, Professional CSS Styling ──────────────────────────────────
-st.markdown("""
+CUSTOM_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
 
@@ -329,7 +322,18 @@ code {
     font-size: 0.88em !important;
 }
 </style>
-""", unsafe_allow_html=True)
+"""
+
+
+def configure_page():
+    """Configure Streamlit page metadata and inject custom CSS."""
+    st.set_page_config(
+        page_title="AI Resume Screening & Job Recommendation",
+        page_icon="🎯",
+        layout="wide",
+        initial_sidebar_state="expanded"
+    )
+    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ── Cached Resource Loaders ───────────────────────────────────────────────────
@@ -1144,6 +1148,8 @@ def page_about():
 # MAIN ROUTER
 # ═════════════════════════════════════════════════════════════════════════════
 def main():
+    configure_page()
+
     if "analysis_done" not in st.session_state:
         st.session_state["analysis_done"] = False
     if "resume_data" not in st.session_state:
@@ -1169,6 +1175,72 @@ def main():
     except Exception as e:
         st.error(f"❌ An error occurred: {type(e).__name__}: {e}")
         st.info("Please verify the inputs or sample resumes and try again.")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# WSGI ENTRYPOINT (for platforms expecting top-level `app` / `application`)
+# ═════════════════════════════════════════════════════════════════════════════
+def application(environ, start_response):
+    """Lightweight WSGI entrypoint exposing health, jobs API, and landing info."""
+    path = environ.get("PATH_INFO", "/") or "/"
+
+    if path == "/health":
+        payload = json.dumps({
+            "status": "ok",
+            "service": "AI Resume Screening & Job Recommendation",
+            "streamlit_command": "streamlit run app.py"
+        }).encode("utf-8")
+        start_response("200 OK", [
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(payload)))
+        ])
+        return [payload]
+
+    if path == "/api/jobs":
+        jobs_df = load_jobs_dataframe(JOBS_CSV)
+        payload = jobs_df.to_json(orient="records").encode("utf-8")
+        start_response("200 OK", [
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(payload)))
+        ])
+        return [payload]
+
+    jobs_count = 0
+    try:
+        jobs_count = len(load_jobs_dataframe(JOBS_CSV))
+    except Exception:
+        pass
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AI Resume Screening &amp; Job Recommendation</title>
+  <style>
+    body {{ font-family: system-ui, -apple-system, sans-serif; background:#0B0F19; color:#F8FAFC; margin:0; padding:48px 24px; }}
+    .card {{ max-width:720px; margin:0 auto; background:#141E33; border:1px solid #2B3954; border-radius:16px; padding:32px; }}
+    h1 {{ margin-top:0; font-size:1.8rem; }}
+    code {{ background:#1E293B; color:#38BDF8; padding:3px 8px; border-radius:6px; }}
+    a {{ color:#818CF8; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>AI Resume Screening &amp; Job Recommendation</h1>
+    <p>Python WSGI entrypoint is active ({jobs_count} indexed jobs loaded).</p>
+    <p>To launch the full interactive Streamlit dashboard locally, run: <code>python -m streamlit run app.py</code></p>
+    <p>Endpoints: <a href="/health">/health</a> &middot; <a href="/api/jobs">/api/jobs</a></p>
+  </div>
+</body>
+</html>""".encode("utf-8")
+    start_response("200 OK", [
+        ("Content-Type", "text/html; charset=utf-8"),
+        ("Content-Length", str(len(html)))
+    ])
+    return [html]
+
+
+app = application
 
 
 if __name__ == "__main__":
