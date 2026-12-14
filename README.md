@@ -175,11 +175,6 @@ source venv/bin/activate
 ```
 
 ### 3. Install dependencies
-For the full interactive Streamlit dashboard (including Plotly charts and PDF export):
-```bash
-pip install -r requirements-streamlit.txt
-```
-For lightweight serverless/CLI usage only:
 ```bash
 pip install -r requirements.txt
 ```
