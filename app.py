@@ -17,7 +17,11 @@ import os
 import sys
 import io
 import pandas as pd
-import streamlit as st
+
+try:
+    import streamlit as st
+except ImportError:
+    st = None
 
 # Ensure project root is on sys.path
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -33,14 +37,25 @@ from utils.helpers import (
     load_jobs_dataframe, format_match_score,
     get_score_color, get_score_label, truncate_text
 )
-from utils.visualization import (
-    create_match_score_chart,
-    create_skill_distribution_chart,
-    create_skill_gap_chart,
-    create_score_breakdown_chart,
-    create_classifier_confidence_chart
-)
-from utils.report_generator import generate_candidate_pdf_report
+try:
+    from utils.visualization import (
+        create_match_score_chart,
+        create_skill_distribution_chart,
+        create_skill_gap_chart,
+        create_score_breakdown_chart,
+        create_classifier_confidence_chart
+    )
+except ImportError:
+    create_match_score_chart = None
+    create_skill_distribution_chart = None
+    create_skill_gap_chart = None
+    create_score_breakdown_chart = None
+    create_classifier_confidence_chart = None
+
+try:
+    from utils.report_generator import generate_candidate_pdf_report
+except ImportError:
+    generate_candidate_pdf_report = None
 
 # ── Paths ────────────────────────────────────────────────────────────────────
 JOBS_CSV        = os.path.join(BASE_DIR, "data", "jobs.csv")
@@ -337,27 +352,33 @@ def configure_page():
 
 
 # ── Cached Resource Loaders ───────────────────────────────────────────────────
-@st.cache_resource(show_spinner=False)
+def _cache_resource(func):
+    if st is not None:
+        return st.cache_resource(show_spinner=False)(func)
+    return func
+
+
+@_cache_resource
 def get_jobs_df():
     return load_jobs_dataframe(JOBS_CSV)
 
-@st.cache_resource(show_spinner=False)
+@_cache_resource
 def get_skill_extractor():
     return SkillExtractor(SKILLS_CSV)
 
-@st.cache_resource(show_spinner=False)
+@_cache_resource
 def get_preprocessor():
     return TextPreprocessor()
 
-@st.cache_resource(show_spinner=False)
+@_cache_resource
 def get_matcher():
     return JobMatcher(preprocessor=get_preprocessor(), vectorizer_path=VECTORIZER_PATH)
 
-@st.cache_resource(show_spinner=False)
+@_cache_resource
 def get_recommender():
     return Recommender()
 
-@st.cache_resource(show_spinner=False)
+@_cache_resource
 def get_classifier():
     return JobClassifier(model_path=MODEL_PATH)
 
@@ -1148,6 +1169,11 @@ def page_about():
 # MAIN ROUTER
 # ═════════════════════════════════════════════════════════════════════════════
 def main():
+    if st is None:
+        raise RuntimeError(
+            "Streamlit is required to run the dashboard: pip install -r requirements-streamlit.txt"
+        )
+
     configure_page()
 
     if "analysis_done" not in st.session_state:
