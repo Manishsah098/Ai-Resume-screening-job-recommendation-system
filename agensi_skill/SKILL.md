@@ -19,7 +19,7 @@ Screen candidate resumes against `data/jobs.csv` and generate ranked, explainabl
 - [resume_matcher.py](./scripts/resume_matcher.py) — Parses a resume, extracts skills, predicts job category, and scores all jobs.
 - [job_recommender.py](./scripts/job_recommender.py) — Filters, ranks, and formats top-N job recommendations with explanations and skill gaps.
 
-## Workflow 
+## Workflow design
 
 1. **Review scoring rules (when needed)**:
    Read [matching_criteria.md](./references/matching_criteria.md) to verify weights or threshold interpretations.
